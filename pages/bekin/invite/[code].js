@@ -32,7 +32,10 @@ export async function getServerSideProps({ params, query }) {
   if (CODE_RE.test(code)) {
     try {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 4000);
+      // 8s, not 4: this is what fills in the link preview ("Sam lit a beacon: Tonight at 8"), and a
+      // preview is fetched ONCE and cached by the messaging app. A cold function start ran past 4s
+      // and the thread kept the generic "A friend invited you" card for good.
+      const t = setTimeout(() => ctrl.abort(), 8000);
       const r = await fetch(`${FN}/invitePreview?${qs(code, b)}`, { signal: ctrl.signal });
       clearTimeout(t);
       if (r.ok) preview = await r.json();
@@ -329,7 +332,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
             <h1>{inviter} invited you to BeKin</h1>
             <p className="lead">
               {preview?.ended ? "That beacon has ended, but the invite stands. " : ""}
-              On BeKin you light the beacon when you&apos;re down to hang. Install it and you&apos;re connected with
+              On BeKin you light the beacon when you&apos;re down to hang. Install it and you&apos;re connected with{" "}
               {inviter} automatically.
             </p>
           </>
