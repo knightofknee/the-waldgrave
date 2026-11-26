@@ -15,7 +15,7 @@ export default function UcsDeleteAccount() {
       <HomeButton />
       <h1>Delete Your Account</h1>
       <p className="subtitle">Universal Complaint System</p>
-      <p className="updated">Last updated: November 5, 2026</p>
+      <p className="updated">Last updated: November 25, 2026</p>
 
       <div className="content">
         <p><strong>App name:</strong> Universal Complaint System</p>
@@ -33,14 +33,15 @@ export default function UcsDeleteAccount() {
         <h2>What is deleted</h2>
         <ul>
           <li>Your private complaints, their conversations and photos.</li>
-          <li>The text, photos and display name of your public complaints.</li>
+          <li>Your public complaints, with their photos, their votes and what they said about each issue. An issue only your complaint raised is deleted with it.</li>
           <li>Your support, your votes, and what you said about fixes; the counts drop. Fixes you proposed.</li>
           <li>Your organization access and requests, queued complaints, hidden-author list, notifications, phone tokens, and sign-in.</li>
         </ul>
 
         <h2>What is kept</h2>
         <ul>
-          <li>The issues your public complaints raised stay on the record without your name, because other people share them. What your complaints said about each issue is deleted.</li>
+          <li>An issue other people also raised stays on the record, without your complaint in it.</li>
+          <li>A complaint of yours that was removed for breaking the rules stays in the removal record, without its words or your name.</li>
           <li>Reports you sent stay, without your account attached.</li>
           <li>An organization&apos;s private counts keep the anonymous number, which contains none of your words.</li>
         </ul>

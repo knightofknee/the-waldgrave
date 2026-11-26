@@ -4,7 +4,7 @@ import HomeButton from '../../components/HomeButton'
 
 // Kept word for word in step with src/app/privacy.tsx in the Universal
 // Complaint System repo (the in-app copy). Change both together.
-const UPDATED = "November 15, 2026"
+const UPDATED = "November 25, 2026"
 const SECTIONS = [
   {
     heading: "Who we are",
@@ -79,7 +79,7 @@ const SECTIONS = [
   {
     heading: "Deleting your account",
     body: [
-      "You can delete any one of your public complaints from the complaint itself: its words, photos and what it said about each issue are removed and the support it gave is withdrawn. Editing one changes it in place: the earlier wording is replaced and not kept, and its votes, support and photos stay with it. Delete your account at any time from Me > Settings > Delete account. When you do: your private complaints, their conversations and photos are deleted; your public complaints lose their text, photos, display name and what they said about each issue, while the issues they raised stay on the record without your name because other people share them; every support, \"Best rant\" or \"Easy peasy\" vote, fix confirmation and fix rating you gave is withdrawn and the counts drop; fixes you proposed are deleted; your organization access, requests, queued complaints, hidden-author list, notifications, phone tokens and sign-in are deleted; reports you sent stay without your account attached; messages you wrote to us are deleted. An organization's private counts keep the anonymous number, which contains none of your words.",
+      "You can delete any one of your public complaints from the complaint itself: it is erased, with its photos, its votes and what it said about each issue, and the support it gave is withdrawn. An issue only that complaint raised is erased with it; an issue other people share stays without it. Editing one changes it in place: the earlier wording is replaced and not kept, and its votes, support and photos stay with it. Delete your account at any time from Me > Settings > Delete account. When you do: your private complaints, their conversations and photos are deleted; your public complaints are erased the same way (one that was removed for breaking the rules stays in the removal record without its words or your name); every support, \"Best rant\" or \"Easy peasy\" vote, fix confirmation and fix rating you gave is withdrawn and the counts drop; fixes you proposed are deleted; your organization access, requests, queued complaints, hidden-author list, notifications, phone tokens and sign-in are deleted; reports you sent stay without your account attached; messages you wrote to us are deleted. An organization's private counts keep the anonymous number, which contains none of your words.",
     ],
   },
   {
