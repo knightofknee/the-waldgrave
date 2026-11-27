@@ -47,11 +47,25 @@ export async function getServerSideProps({ params, query }) {
 }
 
 // Android: the Play Store passes `referrer` through install, so the app connects the two (and
-// opens the beacon) at signup with nothing else to do.
-const playUrlFor = (code, b) => {
+// opens the beacon) at signup with nothing else to do. `g` is this browser's guest id, sent only
+// once they have said "I'm in" here, so that RSVP follows them into the app.
+const playUrlFor = (code, b, g) => {
   if (!code) return PLAY_STORE_URL;
-  const ref = `bekin_invite=${code}${b ? `&bekin_b=${b}` : ""}`;
+  const ref = `bekin_invite=${code}${b ? `&bekin_b=${b}` : ""}${g ? `&bekin_g=${g}` : ""}`;
   return `${PLAY_STORE_URL}&referrer=${encodeURIComponent(ref)}`;
+};
+
+// Tell the server this link was opened. It counts the visit, and on iPhone (where Apple passes
+// nothing through an App Store install) it is what lets the app connect the two on first launch,
+// open the beacon, and carry over an "I'm in" said here.
+const reportVisit = (code, b, platform, guestId) => {
+  if (!code) return;
+  fetch(`${FN}/recordInviteVisit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, platform, ...(b ? { b } : {}), ...(guestId ? { guestId } : {}) }),
+    keepalive: true,
+  }).catch(() => {});
 };
 
 function guestIdentity() {
@@ -90,25 +104,17 @@ export default function BekinInvite({ code, b, preview: initial }) {
   useEffect(() => {
     const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
     const isIOS = /iPhone|iPad|iPod/i.test(ua);
-    setPlatform(isIOS ? "ios" : /Android/i.test(ua) ? "android" : "other");
+    const plat = isIOS ? "ios" : /Android/i.test(ua) ? "android" : "other";
+    setPlatform(plat);
     const g = guestIdentity();
     setGuest(g);
     setName(g.name);
+    let alreadyIn = false;
     try {
-      setImIn(localStorage.getItem(`bekin_in_${code}_${b}`) === "1");
+      alreadyIn = localStorage.getItem(`bekin_in_${code}_${b}`) === "1";
     } catch {}
-
-    // iOS only: Apple passes nothing through an App Store install, so the app matches this visit
-    // on first launch to connect the two (and to open the beacon). Android's install referrer
-    // already carries both.
-    if (code && isIOS) {
-      fetch(`${FN}/recordInviteVisit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, ...(b ? { b } : {}) }),
-        keepalive: true,
-      }).catch(() => {});
-    }
+    setImIn(alreadyIn);
+    reportVisit(code, b, plat, alreadyIn ? g.id : "");
   }, [code, b]);
 
   const refreshPreview = useCallback(() => {
@@ -164,7 +170,10 @@ export default function BekinInvite({ code, b, preview: initial }) {
       });
       if (r.ok) {
         setImIn(on);
-        if (on) keepName(n);
+        if (on) {
+          keepName(n);
+          reportVisit(code, b, platform, guest.id); // so the "I'm in" can follow them into the app
+        }
         try {
           localStorage.setItem(`bekin_in_${code}_${b}`, on ? "1" : "0");
         } catch {}
@@ -218,7 +227,9 @@ export default function BekinInvite({ code, b, preview: initial }) {
     ? beacon.message || "Open it to see the plan and say you're in."
     : "Light the beacon when you're down to hang.";
   const url = `${SITE}/bekin/invite/${code}${b ? `?b=${b}` : ""}`;
-  const webAppUrl = `/bekin/app?invite=${code}${b ? `&b=${b}` : ""}`;
+  // Their guest id rides along only once they are in, so the app can make that RSVP theirs.
+  const g = imIn && guest.id ? guest.id : "";
+  const webAppUrl = `/bekin/app?invite=${code}${b ? `&b=${b}` : ""}${g ? `&g=${g}` : ""}`;
   const going = beacon?.going || [];
 
   return (
@@ -231,8 +242,12 @@ export default function BekinInvite({ code, b, preview: initial }) {
         <meta property="og:url" content={url} />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="BeKin" />
-        <meta property="og:image" content={`${SITE}/bekin/icon.png`} />
-        <meta name="twitter:card" content="summary" />
+        {/* A lit beacon from the app, at the size message threads show large (1200x630). It used
+            to be the app icon, so every link looked the same and nothing of the app came through. */}
+        <meta property="og:image" content={`${SITE}/bekin/og-beacon.jpg`} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="robots" content="noindex" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
@@ -345,7 +360,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
             </a>
           )}
           {platform !== "ios" && (
-            <a className="btn store" href={playUrlFor(code, b)}>
+            <a className="btn store" href={playUrlFor(code, b, g)}>
               Get it on Google Play
             </a>
           )}
@@ -355,7 +370,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
             </a>
           ) : null}
           {code && platform !== "other" ? (
-            <a className="quiet" href={`bekin8://invite/${code}${b ? `?b=${b}` : ""}`}>
+            <a className="quiet" href={`bekin8://invite/${code}${b ? `?b=${b}` : ""}${g ? `${b ? "&" : "?"}g=${g}` : ""}`}>
               Already have BeKin? Open the app
             </a>
           ) : null}
