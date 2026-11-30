@@ -297,7 +297,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
     ? `${inviter} lit a beacon${beacon.when ? `: ${beacon.when}` : ""}`
     : `${inviter} invited you to BeKin`;
   const description = beacon
-    ? beacon.message || "Open it to see the plan and say you're in."
+    ? beacon.message || "Open it to see the plan and RSVP."
     : "Light the beacon when you're down to hang.";
   const url = `${SITE}/bekin/invite/${code}${b ? `?b=${b}` : ""}`;
   // Their guest id rides along only once they are in, so the app can make that RSVP theirs.
@@ -341,13 +341,13 @@ export default function BekinInvite({ code, b, preview: initial }) {
                 {beacon.goingCount > 0
                   ? `${going.slice(0, 4).join(", ")}${beacon.goingCount > 4 ? ` and ${beacon.goingCount - 4} more` : ""} ${
                       beacon.goingCount === 1 ? "is" : "are"
-                    } in`
-                  : `Be the first to tell ${inviter} you're in`}
+                    } going`
+                  : "Be the first to RSVP"}
               </p>
 
               {imIn ? (
                 <div className="inRow">
-                  <span className="inBadge">✓ You&apos;re in</span>
+                  <span className="inBadge">✓ Going</span>
                   <button className="linkBtn" onClick={() => rsvp(false)} disabled={busy}>
                     Take it back
                   </button>
@@ -363,7 +363,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
                     aria-label="Your name"
                   />
                   <button className="btn fire" onClick={() => rsvp(true)} disabled={busy}>
-                    I&apos;m in
+                    RSVP
                   </button>
                 </div>
               )}
