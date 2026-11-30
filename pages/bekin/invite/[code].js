@@ -83,6 +83,17 @@ function guestIdentity() {
   }
 }
 
+// An open time vote's option, in the reader's own words for the day ("Fri, Dec 4 at 7 PM").
+const optionText = (o) => {
+  const d = new Date(o.dayMs);
+  const day = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const m = /^(\d{1,2}):(\d{2})$/.exec(o.timeHHmm || "");
+  if (!m) return day;
+  const h = Number(m[1]);
+  const t = `${((h + 11) % 12) + 1}${m[2] === "00" ? "" : `:${m[2]}`} ${h < 12 ? "AM" : "PM"}`;
+  return `${day} at ${t}`;
+};
+
 const timeOf = (ms) => (ms ? new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
 
 export default function BekinInvite({ code, b, preview: initial }) {
@@ -96,6 +107,11 @@ export default function BekinInvite({ code, b, preview: initial }) {
   const [messages, setMessages] = useState(null);
   const [draft, setDraft] = useState("");
   const listRef = useRef(null);
+  // The name is already used in this beacon: { suggest: "Rob2", go: () => retry accepting it }.
+  const [dup, setDup] = useState(null);
+  // My picks on an open time vote (kept on this device, like the "I'm in").
+  const [picks, setPicks] = useState([]);
+  const [voted, setVoted] = useState(false);
 
   const inviter = preview?.inviterName || "A friend";
   const beacon = preview?.beacon || null;
@@ -114,6 +130,13 @@ export default function BekinInvite({ code, b, preview: initial }) {
       alreadyIn = localStorage.getItem(`bekin_in_${code}_${b}`) === "1";
     } catch {}
     setImIn(alreadyIn);
+    try {
+      const saved = JSON.parse(localStorage.getItem(`bekin_vote_${code}_${b}`) || "[]");
+      if (Array.isArray(saved) && saved.length) {
+        setPicks(saved);
+        setVoted(true);
+      }
+    } catch {}
     reportVisit(code, b, plat, alreadyIn ? g.id : "");
   }, [code, b]);
 
@@ -156,19 +179,32 @@ export default function BekinInvite({ code, b, preview: initial }) {
     } catch {}
   };
 
-  const rsvp = async (on) => {
+  // Someone in this beacon already goes by that name: the server says what they'd be shown as
+  // instead, and we ask before going ahead (see guestBeacon.ts, NAME_TAKEN).
+  const nameTaken = async (r, retry) => {
+    if (r.status !== 409) return false;
+    const d = await r.json().catch(() => null);
+    if (d?.error !== "NAME_TAKEN" || !d.suggest) return false;
+    setDup({ suggest: d.suggest, go: retry });
+    return true;
+  };
+
+  const rsvp = async (on, confirmDup = false) => {
     const n = name.trim();
     if (on && !n) return setNote("Add your name so they know who's coming.");
     if (!guest.id || busy) return;
     setBusy(true);
     setNote("");
+    setDup(null);
     try {
       const r = await fetch(`${FN}/guestRsvp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, ...(b ? { b } : {}), guestId: guest.id, name: n, on }),
+        body: JSON.stringify({ code, ...(b ? { b } : {}), guestId: guest.id, name: n, on, ...(confirmDup ? { confirmDup: true } : {}) }),
       });
-      if (r.ok) {
+      if (await nameTaken(r, () => rsvp(on, true))) {
+        // waiting on their choice
+      } else if (r.ok) {
         setImIn(on);
         if (on) {
           keepName(n);
@@ -191,21 +227,58 @@ export default function BekinInvite({ code, b, preview: initial }) {
     setBusy(false);
   };
 
-  const send = async (e) => {
-    e.preventDefault();
+  const vote = async (confirmDup = false) => {
+    const n = name.trim();
+    if (picks.length && !n) return setNote("Add your name so they know whose vote it is.");
+    if (!guest.id || busy) return;
+    setBusy(true);
+    setNote("");
+    setDup(null);
+    try {
+      const r = await fetch(`${FN}/guestVote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, ...(b ? { b } : {}), guestId: guest.id, name: n, optionIds: picks, ...(confirmDup ? { confirmDup: true } : {}) }),
+      });
+      if (await nameTaken(r, () => vote(true))) {
+        // waiting on their choice
+      } else if (r.ok) {
+        setVoted(picks.length > 0);
+        if (n) keepName(n);
+        try {
+          localStorage.setItem(`bekin_vote_${code}_${b}`, JSON.stringify(picks));
+        } catch {}
+        refreshPreview();
+      } else if (r.status === 404) {
+        setNote("The time has been picked, so voting is closed.");
+        refreshPreview();
+      } else {
+        setNote(r.status === 429 ? "Too many tries from this network. Give it a bit." : "That didn't go through. Try again.");
+      }
+    } catch {
+      setNote("That didn't go through. Check your connection.");
+    }
+    setBusy(false);
+  };
+
+  const send = async (e, confirmDup = false) => {
+    if (e) e.preventDefault();
     const n = name.trim();
     const text = draft.trim();
     if (!text || busy) return;
     if (!n) return setNote("Add your name above first.");
     setBusy(true);
     setNote("");
+    setDup(null);
     try {
       const r = await fetch(`${FN}/guestChat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, b, guestId: guest.id, name: n, text }),
+        body: JSON.stringify({ code, b, guestId: guest.id, name: n, text, ...(confirmDup ? { confirmDup: true } : {}) }),
       });
-      if (r.ok) {
+      if (await nameTaken(r, () => send(null, true))) {
+        // waiting on their choice
+      } else if (r.ok) {
         const d = await r.json();
         setDraft("");
         keepName(n);
@@ -294,6 +367,41 @@ export default function BekinInvite({ code, b, preview: initial }) {
                   </button>
                 </div>
               )}
+              {beacon.pollOpen && beacon.poll?.length ? (
+                <div className="poll">
+                  <div className="pollTitle">Which times work for you?</div>
+                  {beacon.poll.map((o) => {
+                    const on = picks.includes(o.id);
+                    return (
+                      <button
+                        key={o.id}
+                        className={on ? "opt on" : "opt"}
+                        onClick={() => {
+                          setVoted(false);
+                          setPicks(on ? picks.filter((x) => x !== o.id) : [...picks, o.id]);
+                        }}
+                        aria-pressed={on}
+                      >
+                        <span>{optionText(o)}</span>
+                        <span className="count">{o.count > 0 ? o.count : ""}</span>
+                      </button>
+                    );
+                  })}
+                  <button className="btn fire voteBtn" onClick={() => vote()} disabled={busy || voted || (!picks.length && !voted)}>
+                    {voted ? "✓ Vote saved" : "Save my vote"}
+                  </button>
+                </div>
+              ) : null}
+              {dup ? (
+                <div className="dup">
+                  <p>
+                    There&apos;s already a {name.trim()} here. Change your name above, or go in as <b>{dup.suggest}</b>.
+                  </p>
+                  <button className="btn" onClick={() => dup.go()} disabled={busy}>
+                    Go in as {dup.suggest}
+                  </button>
+                </div>
+              ) : null}
               {note ? <p className="note">{note}</p> : null}
             </div>
 
@@ -509,6 +617,50 @@ export default function BekinInvite({ code, b, preview: initial }) {
           text-decoration: underline;
           cursor: pointer;
           font-family: inherit;
+        }
+        .poll {
+          margin-top: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .pollTitle {
+          font-weight: 800;
+        }
+        .opt {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+          text-align: left;
+          font: inherit;
+          color: inherit;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1.5px solid rgba(255, 255, 255, 0.14);
+          border-radius: 12px;
+          padding: 12px 14px;
+          cursor: pointer;
+        }
+        .opt.on {
+          border-color: #fb923c;
+          background: rgba(251, 146, 60, 0.16);
+        }
+        .opt .count {
+          font-weight: 800;
+          opacity: 0.8;
+        }
+        .voteBtn {
+          align-self: flex-start;
+        }
+        .dup {
+          margin-top: 12px;
+          padding: 12px;
+          border-radius: 12px;
+          background: rgba(255, 255, 255, 0.06);
+        }
+        .dup p {
+          margin: 0 0 10px;
+          font-size: 14px;
         }
         .note {
           color: #fca5a5;
