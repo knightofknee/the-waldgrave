@@ -236,7 +236,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
 
   const vote = async (confirmDup = false) => {
     const n = name.trim();
-    if (picks.length && !n) return setNote("Add your name so they know whose vote it is.");
+    if (picks.length && !n) return setNote("Add your name so they know whose availability it is.");
     if (!guest.id || busy) return;
     setBusy(true);
     setNote("");
@@ -257,7 +257,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
         } catch {}
         refreshPreview();
       } else if (r.status === 404) {
-        setNote("The time has been picked, so voting is closed.");
+        setNote("The time has already been locked in.");
         refreshPreview();
       } else {
         setNote(r.status === 429 ? "Too many tries from this network. Give it a bit." : "That didn't go through. Try again.");
@@ -342,7 +342,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
           <>
             <h1>🔥 {inviter} lit a beacon</h1>
             <div className="card">
-              <div className="when">{beacon.pollOpen ? "Time still being picked" : beacon.when}</div>
+              <div className="when">{beacon.pollOpen ? "Time TBD" : beacon.when}</div>
               {beacon.message ? <p className="msg">{beacon.message}</p> : null}
               <p className="going">
                 {beacon.goingCount > 0
@@ -395,7 +395,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
                     );
                   })}
                   <button className="btn fire voteBtn" onClick={() => vote()} disabled={busy || voted || (!picks.length && !voted)}>
-                    {voted ? "✓ Vote saved" : "Save my vote"}
+                    {voted ? "Availability submitted ✓" : "Lock in my availability"}
                   </button>
                 </div>
               ) : null}
