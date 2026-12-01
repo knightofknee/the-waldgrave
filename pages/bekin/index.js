@@ -69,21 +69,22 @@ export default function BeKin() {
         }
         .tagline {
           font-size: 1.1em;
-          color: #666;
+          color: #3b3550;
           margin-bottom: 2em;
         }
         .also {
           margin: 0.75em 0 0;
           font-size: 0.95em;
-          color: #666;
+          color: #3b3550;
         }
         .also a {
-          color: #42b983;
+          color: #16245c;
+          font-weight: 600;
         }
         .fineprint {
           max-width: 560px;
           margin: 0 auto;
-          color: #666;
+          color: #3b3550;
           line-height: 1.5;
         }
         .features {
@@ -104,7 +105,7 @@ export default function BeKin() {
         }
         .feature h3 {
           margin-top: 0;
-          color: #42b983;
+          color: #16245c;
         }
         .footer {
           margin-top: 3em;
@@ -113,16 +114,16 @@ export default function BeKin() {
           font-size: 0.85em;
         }
         .footer a {
-          color: #42b983;
+          color: #16245c;
         }
         .divider {
           margin: 0 0.5em;
-          color: #ccc;
+          color: #5a5370;
         }
         .credit {
           margin-top: 0.75em;
           font-size: 0.8em;
-          color: #999;
+          color: #5a5370;
         }
       `}</style>
     </div>
