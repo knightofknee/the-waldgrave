@@ -148,6 +148,13 @@ export default function BekinInvite({ code, b, preview: initial }) {
       .catch(() => {});
   }, [code, b]);
 
+  // The server render came back without a preview (a slow start, or invitePreview answering 429:
+  // every server render reaches it from this site's one address, so they share one miss budget).
+  // Ask once more from the visitor's own network. Still nothing: the generic invite stays.
+  useEffect(() => {
+    if (!initial) refreshPreview();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const loadChat = useCallback(() => {
     if (!canChat || !guest.id) return;
     fetch(`${FN}/guestChat?${qs(code, b, { guestId: guest.id })}`)
