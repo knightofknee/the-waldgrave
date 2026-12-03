@@ -310,7 +310,11 @@ export default function BekinInvite({ code, b, preview: initial }) {
   // Their guest id rides along only once they are in, so the app can make that RSVP theirs.
   const g = imIn && guest.id ? guest.id : "";
   const webAppUrl = `/bekin/app?invite=${code}${b ? `&b=${b}` : ""}${g ? `&g=${g}` : ""}`;
-  const going = beacon?.going || [];
+  // The owner is going to their own beacon, so they lead the line (the server's list leaves them
+  // out). It used to read "Be the first to RSVP" under "Alex lit a beacon", as if nobody was going.
+  const ownerFirst = preview?.inviterName ? inviter.split(" ")[0] : "";
+  const going = [...(ownerFirst ? [ownerFirst] : []), ...(beacon?.going || [])];
+  const goingTotal = (beacon?.goingCount || 0) + (ownerFirst ? 1 : 0);
 
   return (
     <div className="page">
@@ -345,10 +349,10 @@ export default function BekinInvite({ code, b, preview: initial }) {
               <div className="when">{beacon.pollOpen ? "Time TBD" : beacon.when}</div>
               {beacon.message ? <p className="msg">{beacon.message}</p> : null}
               <p className="going">
-                {beacon.goingCount > 0
-                  ? `${going.slice(0, 4).join(", ")}${beacon.goingCount > 4 ? ` and ${beacon.goingCount - 4} more` : ""} ${
-                      beacon.goingCount === 1 ? "is" : "are"
-                    } going`
+                {goingTotal > 0
+                  ? `${going.slice(0, 4).join(", ")}${goingTotal > 4 ? ` and ${goingTotal - 4} more` : ""} ${
+                      goingTotal === 1 ? "is" : "are"
+                    } going${beacon.goingCount > 0 ? "" : ". Be the first to RSVP."}`
                   : "Be the first to RSVP"}
               </p>
 
@@ -461,7 +465,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
           <>
             <h1>{inviter} invited you to BeKin</h1>
             <p className="lead">
-              {preview?.ended ? "That beacon has ended, but the invite stands. " : ""}
+              {preview?.ended ? "That beacon has ended. " : ""}
               On BeKin you light the beacon when you&apos;re down to hang. Install it and you&apos;re connected with{" "}
               {inviter} automatically.
             </p>
