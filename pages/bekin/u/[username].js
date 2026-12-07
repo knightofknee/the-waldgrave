@@ -126,7 +126,8 @@ export default function BekinProfile({ username, profile, posts }) {
               Get it on Google Play
             </a>
           )}
-          <a className="btn ghost" href="/bekin/app">
+          {/* Straight to this profile in the web app (it keeps the link across sign-in), not its Home. */}
+          <a className="btn ghost" href={username ? `/bekin/app/bekin/u/${encodeURIComponent(username)}` : "/bekin/app"}>
             Or use BeKin in your browser
           </a>
           {username && platform !== "other" ? (

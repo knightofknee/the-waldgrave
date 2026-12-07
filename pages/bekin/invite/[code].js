@@ -58,12 +58,12 @@ const playUrlFor = (code, b, g) => {
 // Tell the server this link was opened. It counts the visit, and on iPhone (where Apple passes
 // nothing through an App Store install) it is what lets the app connect the two on first launch,
 // open the beacon, and carry over an "I'm in" said here.
-const reportVisit = (code, b, platform, guestId) => {
+const reportVisit = (code, b, platform, guestId, vid) => {
   if (!code) return;
   fetch(`${FN}/recordInviteVisit`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, platform, ...(b ? { b } : {}), ...(guestId ? { guestId } : {}) }),
+    body: JSON.stringify({ code, platform, ...(b ? { b } : {}), ...(guestId ? { guestId } : {}), ...(vid ? { vid } : {}) }),
     keepalive: true,
   }).catch(() => {});
 };
@@ -149,7 +149,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
     try {
       alreadyIn = localStorage.getItem(inKey) === "1";
     } catch {}
-    reportVisit(code, b, plat, alreadyIn ? g.id : "");
+    reportVisit(code, b, plat, alreadyIn ? g.id : "", g.id);
   }, [code, b]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What this device remembers about THIS beacon; read again when the link moves to another one.
@@ -244,7 +244,7 @@ export default function BekinInvite({ code, b, preview: initial }) {
         setImIn(on);
         if (on) {
           keepName(n);
-          reportVisit(code, b, platform, guest.id); // so the "I'm in" can follow them into the app
+          reportVisit(code, b, platform, guest.id, guest.id); // so the "I'm in" can follow them into the app
         }
         try {
           localStorage.setItem(inKey, on ? "1" : "0");

@@ -118,7 +118,8 @@ export default function BekinPost({ id, post, author }) {
               Get it on Google Play
             </a>
           )}
-          <a className="btn ghost" href="/bekin/app">
+          {/* Straight to this post in the web app (it keeps the link across sign-in), not its Home. */}
+          <a className="btn ghost" href={id ? `/bekin/app/bekin/p/${encodeURIComponent(id)}` : "/bekin/app"}>
             Or use BeKin in your browser
           </a>
           {id && platform !== "other" ? (
