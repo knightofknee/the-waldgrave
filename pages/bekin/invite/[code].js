@@ -68,6 +68,15 @@ const reportVisit = (code, b, platform, guestId) => {
   }).catch(() => {});
 };
 
+// Storage can be switched off (Safari "Block All Cookies", some in-app browsers). The guest then
+// gets an id for this visit only: before, every button on the page silently did nothing.
+let visitId = "";
+const newGuestId = () => {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("");
+};
+
 function guestIdentity() {
   try {
     let id = localStorage.getItem("bekin_guest_id");
@@ -79,7 +88,10 @@ function guestIdentity() {
     }
     return { id, name: localStorage.getItem("bekin_guest_name") || "" };
   } catch {
-    return { id: "", name: "" };
+    try {
+      visitId = visitId || newGuestId();
+    } catch {}
+    return { id: visitId, name: "" };
   }
 }
 
@@ -112,10 +124,18 @@ export default function BekinInvite({ code, b, preview: initial }) {
   // My picks on an open time vote (kept on this device, like the "I'm in").
   const [picks, setPicks] = useState([]);
   const [voted, setVoted] = useState(false);
+  // A vote of mine is saved for this beacon (so taking every pick back can be sent too).
+  const [hadVote, setHadVote] = useState(false);
 
   const inviter = preview?.inviterName || "A friend";
   const beacon = preview?.beacon || null;
   const canChat = !!beacon?.canChat;
+  // "I'm in" and my picks are remembered PER BEACON (beacon.key), not per link: the same link
+  // shows the owner's next beacon once this one is out, and it used to open already saying
+  // "Going" for a beacon the guest had never answered.
+  const beaconKey = beacon?.key || "";
+  const inKey = `bekin_in_${code}_${b}${beaconKey ? `_${beaconKey}` : ""}`;
+  const voteKey = `bekin_vote_${code}_${b}${beaconKey ? `_${beaconKey}` : ""}`;
 
   useEffect(() => {
     const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
@@ -127,22 +147,31 @@ export default function BekinInvite({ code, b, preview: initial }) {
     setName(g.name);
     let alreadyIn = false;
     try {
-      alreadyIn = localStorage.getItem(`bekin_in_${code}_${b}`) === "1";
-    } catch {}
-    setImIn(alreadyIn);
-    try {
-      const saved = JSON.parse(localStorage.getItem(`bekin_vote_${code}_${b}`) || "[]");
-      if (Array.isArray(saved) && saved.length) {
-        setPicks(saved);
-        setVoted(true);
-      }
+      alreadyIn = localStorage.getItem(inKey) === "1";
     } catch {}
     reportVisit(code, b, plat, alreadyIn ? g.id : "");
-  }, [code, b]);
+  }, [code, b]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const refreshPreview = useCallback(() => {
+  // What this device remembers about THIS beacon; read again when the link moves to another one.
+  useEffect(() => {
+    let alreadyIn = false;
+    let saved = [];
+    try {
+      alreadyIn = localStorage.getItem(inKey) === "1";
+      const v = JSON.parse(localStorage.getItem(voteKey) || "[]");
+      if (Array.isArray(v)) saved = v;
+    } catch {}
+    setImIn(alreadyIn);
+    setPicks(saved);
+    setVoted(saved.length > 0);
+    setHadVote(saved.length > 0);
+  }, [inKey, voteKey]);
+
+  // fresh: right after my own RSVP or vote, skip the 15 second cached copy so the going line
+  // doesn't keep saying "Be the first" next to "Going".
+  const refreshPreview = useCallback((fresh) => {
     if (!code) return;
-    fetch(`${FN}/invitePreview?${qs(code, b)}`)
+    fetch(`${FN}/invitePreview?${qs(code, b)}`, fresh === true ? { cache: "no-store" } : undefined)
       .then((r) => (r.ok ? r.json() : null))
       .then((p) => p && setPreview(p))
       .catch(() => {});
@@ -218,9 +247,9 @@ export default function BekinInvite({ code, b, preview: initial }) {
           reportVisit(code, b, platform, guest.id); // so the "I'm in" can follow them into the app
         }
         try {
-          localStorage.setItem(`bekin_in_${code}_${b}`, on ? "1" : "0");
+          localStorage.setItem(inKey, on ? "1" : "0");
         } catch {}
-        refreshPreview();
+        refreshPreview(true);
         loadChat();
       } else if (r.status === 404) {
         setNote("This beacon has ended.");
@@ -251,11 +280,12 @@ export default function BekinInvite({ code, b, preview: initial }) {
         // waiting on their choice
       } else if (r.ok) {
         setVoted(picks.length > 0);
+        setHadVote(picks.length > 0);
         if (n) keepName(n);
         try {
-          localStorage.setItem(`bekin_vote_${code}_${b}`, JSON.stringify(picks));
+          localStorage.setItem(voteKey, JSON.stringify(picks));
         } catch {}
-        refreshPreview();
+        refreshPreview(true);
       } else if (r.status === 404) {
         setNote("The time has already been locked in.");
         refreshPreview();
@@ -398,8 +428,8 @@ export default function BekinInvite({ code, b, preview: initial }) {
                       </button>
                     );
                   })}
-                  <button className="btn fire voteBtn" onClick={() => vote()} disabled={busy || voted || (!picks.length && !voted)}>
-                    {voted ? "Availability submitted ✓" : "Lock in my availability"}
+                  <button className="btn fire voteBtn" onClick={() => vote()} disabled={busy || voted || (!picks.length && !hadVote)}>
+                    {voted ? "Availability submitted ✓" : !picks.length && hadVote ? "Clear my availability" : "Lock in my availability"}
                   </button>
                 </div>
               ) : null}
